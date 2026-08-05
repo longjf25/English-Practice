@@ -594,6 +594,8 @@
          * 清空气球、粒子、箭数组，重置分数和计数，清除红叉标记
          */
         function resetGameState() {
+            balloons.forEach(b => b.speakTimer && clearTimeout(b.speakTimer));
+            
             balloons = [];
             particles = [];
             currentScore = 0;
@@ -716,6 +718,13 @@
             };
             
             balloons.push(balloon);
+            
+            balloon.speakTimer = setTimeout(() => {
+                if (balloons.includes(balloon)) {
+                    speakWord(balloon.word);
+                }
+            }, 5000);
+            
             updateBalloonCount();
         }
 
@@ -809,6 +818,10 @@
             const currentMax = getMaxBalloons();
             document.getElementById('maxBalloons').textContent = currentMax;
             
+            if (balloon.speakTimer) {
+                clearTimeout(balloon.speakTimer);
+            }
+            
             playPopSound();
             speakWord(balloon.word);
             createParticles(balloon.x, balloon.y, balloon.color);
@@ -870,6 +883,8 @@
             if (spawnIntervalId) {
                 clearTimeout(spawnIntervalId);
             }
+            
+            balloons.forEach(b => b.speakTimer && clearTimeout(b.speakTimer));
             
             balloons = [];
             particles = [];
@@ -943,6 +958,10 @@
                 balloons[i].y += balloons[i].speed;
                 
                 if (balloons[i].y > CONFIG.canvasHeight + 50) {
+                    const escapedBalloon = balloons[i];
+                    if (escapedBalloon.speakTimer) {
+                        clearTimeout(escapedBalloon.speakTimer);
+                    }
                     balloons.splice(i, 1);
                     balloonMissed();
                     updateBalloonCount();
@@ -1579,12 +1598,10 @@
         
         /**
          * 保存本次游戏成绩到排行榜
-         * 将用户名、得分、日期时间存储到 localStorage 的 gameScores 数组中
+         * 优先调用 Cloudflare Pages Functions API，失败时 fallback 到 localStorage
          */
-        function saveGameScore() {
+        async function saveGameScore() {
             if (!currentUser || currentScore === 0) return;
-            
-            const gameScores = JSON.parse(localStorage.getItem('gameScores')) || [];
             
             const now = new Date();
             const dateTimeStr = now.getFullYear() + '-' + 
@@ -1594,33 +1611,95 @@
                 String(now.getMinutes()).padStart(2, '0') + ':' + 
                 String(now.getSeconds()).padStart(2, '0');
             
-            gameScores.push({
+            const payload = {
                 username: currentUser.username,
                 score: currentScore,
                 dateTime: dateTimeStr
-            });
+            };
             
-            // 按分数降序排序，只保留前20条记录
+            try {
+                const resp = await fetch('/api/leaderboard', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (resp.ok) {
+                    await updateLeaderboard();
+                    return;
+                }
+            } catch (e) {
+                console.warn('排行榜 API 保存失败，使用本地存储:', e);
+            }
+            
+            // Fallback: 本地存储
+            const gameScores = JSON.parse(localStorage.getItem('gameScores')) || [];
+            gameScores.push(payload);
             gameScores.sort((a, b) => b.score - a.score);
             if (gameScores.length > 20) {
                 gameScores.length = 20;
             }
-            
             localStorage.setItem('gameScores', JSON.stringify(gameScores));
             updateLeaderboard();
         }
 
         /**
          * 更新排行榜显示
-         * 从 localStorage 读取 gameScores，按单次得分降序排列
-         * 同一用户只显示最高分记录
-         * 显示前5名：用户名、分数、日期时间
+         * 优先从 Cloudflare Pages Functions API 读取，失败时 fallback 到 localStorage
+         * 显示前10名：用户名、分数、日期时间
          * 当前用户记录高亮显示
          */
-        function updateLeaderboard() {
+        async function updateLeaderboard() {
+            const leaderboardList = document.getElementById('leaderboardList');
+            
+            try {
+                const resp = await fetch('/api/leaderboard');
+                if (resp.ok) {
+                    const data = await resp.json();
+                    const scores = data.scores || [];
+                    
+                    leaderboardList.innerHTML = '';
+                    
+                    if (scores.length === 0) {
+                        leaderboardList.innerHTML = '<li class="leaderboard-item">暂无数据</li>';
+                        return;
+                    }
+                    
+                    // 显示前10名
+                    const displayScores = scores.slice(0, 10);
+                    
+                    displayScores.forEach((record, index) => {
+                        const li = document.createElement('li');
+                        li.className = 'leaderboard-item';
+                        
+                        if (currentUser && record.username === currentUser.username) {
+                            li.classList.add('current-user');
+                        }
+                        
+                        li.innerHTML = `
+                            <span class="leaderboard-rank">${index + 1}</span>
+                            <span class="leaderboard-name">${record.username}<br><small style="color:#999;font-size:11px;">${record.dateTime}</small></span>
+                            <span class="leaderboard-score">${record.score}分</span>
+                        `;
+                        
+                        leaderboardList.appendChild(li);
+                    });
+                    return;
+                }
+            } catch (e) {
+                console.warn('排行榜 API 读取失败，使用本地存储:', e);
+            }
+            
+            // Fallback: 本地存储
+            updateLeaderboardFromLocalStorage();
+        }
+        
+        /**
+         * 从 localStorage 读取并更新排行榜（离线/失败时的 fallback）
+         */
+        function updateLeaderboardFromLocalStorage() {
             const gameScores = JSON.parse(localStorage.getItem('gameScores')) || [];
             
-            // 同一用户只保留最高分记录
             const bestScores = {};
             gameScores.forEach(record => {
                 if (!bestScores[record.username] || record.score > bestScores[record.username].score) {
@@ -1628,7 +1707,6 @@
                 }
             });
             
-            // 转为数组并按分数降序排列
             const sortedScores = Object.values(bestScores).sort((a, b) => b.score - a.score);
             
             const leaderboardList = document.getElementById('leaderboardList');
@@ -1639,8 +1717,8 @@
                 return;
             }
             
-            // 显示前5名
-            const displayScores = sortedScores.slice(0, 5);
+            // 显示前10名
+            const displayScores = sortedScores.slice(0, 10);
             
             displayScores.forEach((record, index) => {
                 const li = document.createElement('li');
