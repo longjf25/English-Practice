@@ -23,8 +23,18 @@
             </div>
         </div>
         
-        <!-- 主内容区：左侧游戏 + 右侧面板 -->
+        <!-- 主内容区：左侧排行榜 + 中间游戏 + 右侧面板 -->
         <div class="main-content">
+            <!-- 左侧：得分排行榜 -->
+            <div class="leaderboard-panel">
+                <div class="leaderboard">
+                    <h3>🏆 得分排行榜</h3>
+                    <ul class="leaderboard-list" id="leaderboardList">
+                        <li class="leaderboard-item">暂无数据</li>
+                    </ul>
+                </div>
+            </div>
+            
             <div class="game-area">
                 <!-- 游戏左上角：当前用户本次得分 -->
                 <div class="current-score-display" id="currentScoreDisplay">
@@ -44,7 +54,7 @@
                 <div class="typing-display" id="typingDisplay" style="display: none;"></div>
             </div>
             
-            <!-- 右侧面板：排行榜 + 统计数据 + 底部控制 -->
+            <!-- 右侧面板：统计数据 + 底部控制 -->
             <div class="sidebar">
                 <!-- 底部控制区 -->
                 <div class="bottom-controls">
@@ -54,16 +64,18 @@
                         <button id="pauseBtn" disabled>暂停</button>
                     </div>
                     
+                    <div class="sound-options">
+                        <label class="sound-option">
+                            <input type="checkbox" id="spawnSoundCheck" checked> 单词生成发音
+                        </label>
+                        <label class="sound-option">
+                            <input type="checkbox" id="hitSoundCheck" checked> 单词命中发音
+                        </label>
+                    </div>
+                    
                     <div class="hint">
                         提示：直接输入气球上的英文单词，按空格击破气球！输错会有提示音。第三个气球落地时游戏结束。
                     </div>
-                </div>
-                
-                <div class="leaderboard">
-                    <h3>🏆 单次最高分</h3>
-                    <ul class="leaderboard-list" id="leaderboardList">
-                        <li class="leaderboard-item">暂无数据</li>
-                    </ul>
                 </div>
                 
                 <div class="stats">
@@ -743,7 +755,7 @@
             balloons.push(balloon);
             
             balloon.speakTimer = setTimeout(() => {
-                if (balloons.includes(balloon)) {
+                if (balloons.includes(balloon) && document.getElementById('spawnSoundCheck').checked) {
                     speakWordFemale(balloon.word);
                 }
             }, 1000);
@@ -846,7 +858,9 @@
             }
             
             playPopSound();
-            speakWord(balloon.word);
+            if (document.getElementById('hitSoundCheck').checked) {
+                speakWord(balloon.word);
+            }
             createParticles(balloon.x, balloon.y, balloon.color);
             
             updateBalloonCount();

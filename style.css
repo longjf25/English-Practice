@@ -55,13 +55,23 @@ body {
     color: #333;
 }
 
-/* ========== 主内容区域（游戏区+侧边栏） ========== */
+/* ========== 主内容区域（排行榜+游戏区+侧边栏） ========== */
 .main-content {
     display: flex;
     gap: 10px;
     width: 100%;
     flex: 1;
     min-height: 0;
+}
+
+/* 左侧：得分排行榜面板 */
+.leaderboard-panel {
+    width: 220px;
+    min-width: 220px;
+    display: flex;
+    flex-direction: column;
+    border-right: 2px solid #e0e0e0;
+    padding-right: 10px;
 }
 
 /* 游戏区域：包含Canvas、控制按钮、漏接指示器 */
@@ -256,6 +266,31 @@ button {
     font-style: italic;
     font-size: 0.9em;
     text-align: center;
+}
+
+/* 发音选项复选框 */
+.sound-options {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin: 8px 0;
+}
+
+.sound-option {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: #555;
+    cursor: pointer;
+    user-select: none;
+}
+
+.sound-option input[type="checkbox"] {
+    cursor: pointer;
+    width: 15px;
+    height: 15px;
+    accent-color: #4CAF50;
 }
 
 /* ========== 底部控制区 ========== */
@@ -602,6 +637,15 @@ button {
     
     .input-group {
         width: 100%;
+    }
+    
+    .leaderboard-panel {
+        width: 100%;
+        min-width: 100%;
+        border-right: none;
+        border-bottom: 2px solid #e0e0e0;
+        padding-right: 0;
+        padding-bottom: 10px;
     }
     
     .grade-selector {
