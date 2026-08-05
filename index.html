@@ -858,7 +858,9 @@
             }
             
             playPopSound();
-            speakWord(balloon.word);
+            if (document.getElementById('hitSoundCheck').checked) {
+                speakWord(balloon.word);
+            }
             createParticles(balloon.x, balloon.y, balloon.color);
             
             updateBalloonCount();
