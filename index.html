@@ -327,16 +327,28 @@
          * 检查本地存储中是否有已登录用户
          * 使用 sessionStorage 实现关闭网页自动退出登录
          */
-        function checkLoggedInUser() {
+        async function checkLoggedInUser() {
             const loggedInUser = sessionStorage.getItem('currentUser');
             if (loggedInUser) {
-                const users = JSON.parse(localStorage.getItem('users')) || [];
-                const user = users.find(u => u.username === loggedInUser);
-                if (user) {
-                    currentUser = user;
-                    updateUI();
-                    enableGameControls();
+                try {
+                    const resp = await fetch('/api/auth?action=getUser', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username: loggedInUser })
+                    });
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        if (data.user) {
+                            currentUser = data.user;
+                            updateUI();
+                            enableGameControls();
+                            return;
+                        }
+                    }
+                } catch (e) {
+                    console.warn('用户验证 API 失败:', e);
                 }
+                sessionStorage.removeItem('currentUser');
             }
         }
 
@@ -387,7 +399,7 @@
          * 处理用户登录
          * 验证用户名和密码，匹配成功后设置当前用户并进入游戏
          */
-        function login() {
+        async function login() {
             const username = document.getElementById('loginUsername').value.trim();
             const password = document.getElementById('loginPassword').value;
             
@@ -396,18 +408,26 @@
                 return;
             }
             
-            const users = JSON.parse(localStorage.getItem('users')) || [];
-            const user = users.find(u => u.username === username && u.password === password);
-            
-            if (user) {
-                currentUser = user;
-                sessionStorage.setItem('currentUser', username);
-                hideAuthModal();
-                updateUI();
-                enableGameControls();
-                showGradeSelector();
-            } else {
-                showError('loginError', '用户名或密码错误');
+            try {
+                const resp = await fetch('/api/auth?action=login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await resp.json();
+                
+                if (resp.ok && data.success) {
+                    currentUser = data.user;
+                    sessionStorage.setItem('currentUser', username);
+                    hideAuthModal();
+                    updateUI();
+                    enableGameControls();
+                    showGradeSelector();
+                } else {
+                    showError('loginError', data.error || '登录失败');
+                }
+            } catch (e) {
+                showError('loginError', '网络错误，请稍后重试');
             }
         }
 
@@ -416,7 +436,7 @@
          * 验证输入合法性（非空、密码≥3位、两次密码一致、用户名唯一）
          * 注册成功后自动登录并进入游戏
          */
-        function register() {
+        async function register() {
             const username = document.getElementById('regUsername').value.trim();
             const password = document.getElementById('regPassword').value;
             const confirm = document.getElementById('regConfirm').value;
@@ -436,29 +456,27 @@
                 return;
             }
             
-            const users = JSON.parse(localStorage.getItem('users')) || [];
-            
-            if (users.some(u => u.username === username)) {
-                showError('registerError', '用户名已存在');
-                return;
+            try {
+                const resp = await fetch('/api/auth?action=register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await resp.json();
+                
+                if (resp.ok && data.success) {
+                    currentUser = data.user;
+                    sessionStorage.setItem('currentUser', username);
+                    hideAuthModal();
+                    updateUI();
+                    enableGameControls();
+                    showGradeSelector();
+                } else {
+                    showError('registerError', data.error || '注册失败');
+                }
+            } catch (e) {
+                showError('registerError', '网络错误，请稍后重试');
             }
-            
-            const newUser = {
-                username: username,
-                password: password,
-                totalScore: 0
-            };
-            
-            users.push(newUser);
-            localStorage.setItem('users', JSON.stringify(users));
-            
-            currentUser = newUser;
-            sessionStorage.setItem('currentUser', username);
-            
-            hideAuthModal();
-            updateUI();
-            enableGameControls();
-            showGradeSelector();
         }
 
         /**
@@ -839,16 +857,22 @@
          * 更新用户总分到 localStorage
          * 同步更新界面显示和排行榜
          */
-        function updateUserScore() {
+        async function updateUserScore() {
             if (!currentUser) return;
             
-            const users = JSON.parse(localStorage.getItem('users')) || [];
-            const userIndex = users.findIndex(u => u.username === currentUser.username);
+            document.getElementById('totalScore').textContent = currentUser.totalScore;
             
-            if (userIndex > -1) {
-                users[userIndex].totalScore = currentUser.totalScore;
-                localStorage.setItem('users', JSON.stringify(users));
-                document.getElementById('totalScore').textContent = currentUser.totalScore;
+            try {
+                await fetch('/api/auth?action=updateScore', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        username: currentUser.username, 
+                        totalScore: currentUser.totalScore 
+                    })
+                });
+            } catch (e) {
+                console.warn('分数同步失败:', e);
             }
         }
 
@@ -1592,8 +1616,19 @@
                 const utterance = new SpeechSynthesisUtterance(word);
                 utterance.lang = 'en-US';
                 utterance.rate = 0.8;
-                utterance.pitch = 1.0;
-                utterance.volume = 0.7;
+                utterance.pitch = 0.8;
+                utterance.volume = 0.8;
+                
+                const voices = window.speechSynthesis.getVoices();
+                const maleVoice = voices.find(v => 
+                    v.lang.startsWith('en') && 
+                    (v.name.includes('David') || v.name.includes('Daniel') ||
+                     v.name.includes('James') || v.name.includes('Mark') ||
+                     v.name.includes('Male'))
+                );
+                if (maleVoice) {
+                    utterance.voice = maleVoice;
+                }
                 
                 window.speechSynthesis.speak(utterance);
             }
@@ -1603,17 +1638,17 @@
             if ('speechSynthesis' in window) {
                 const utterance = new SpeechSynthesisUtterance(word);
                 utterance.lang = 'en-US';
-                utterance.rate = 0.9;
-                utterance.pitch = 1.8;
+                utterance.rate = 1.0;
+                utterance.pitch = 2.0;
                 utterance.volume = 0.6;
                 
                 const voices = window.speechSynthesis.getVoices();
                 const femaleVoice = voices.find(v => 
                     v.lang.startsWith('en') && 
-                    (v.name.includes('Female') || v.name.includes('female') ||
+                    (v.name.includes('Zira') || v.name.includes('Hazel') ||
                      v.name.includes('Samantha') || v.name.includes('Karen') ||
-                     v.name.includes('Victoria') || v.name.includes('Zira') ||
-                     v.name.includes('Google') || v.name.includes('Microsoft'))
+                     v.name.includes('Victoria') || v.name.includes('Female') ||
+                     v.name.includes('Google UK English Female'))
                 );
                 if (femaleVoice) {
                     utterance.voice = femaleVoice;
