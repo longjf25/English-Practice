@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="气球射手 - 儿童英语打字练习游戏，通过输入英文单词击破气球来学习英语">
     <meta name="theme-color" content="#87CEEB">
-    <title>气球射手 - 英文打字练习</title>
+    <title>气球射手 - 英文打字游戏</title>
     <!-- 引入外部样式表 -->
     <link rel="stylesheet" href="style.css">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎈</text></svg>">
@@ -48,7 +48,7 @@
                     <div class="missed-x" id="missed3">✗</div>
                 </div>
                 <!-- 游戏画布 -->
-                <canvas id="gameCanvas" width="1000" height="600"></canvas>
+                <canvas id="gameCanvas" width="1400" height="700"></canvas>
                 
                 <!-- 当前输入显示 -->
                 <div class="typing-display" id="typingDisplay" style="display: none;"></div>
@@ -205,8 +205,8 @@
         // ==================== 游戏配置常量 ====================
         // 定义游戏核心参数：画布尺寸、气球数量、速度、生成间隔、粒子效果等
         const CONFIG = {
-            canvasWidth: 1000,           // 画布宽度
-            canvasHeight: 600,           // 画布高度
+            canvasWidth: 1400,           // 画布宽度
+            canvasHeight: 700,           // 画布高度
             initialMaxBalloons: 3,       // 初始最大气球数（前2分钟）
             initialSpeed: 0.2,           // 气球初始下落速度（像素/帧）
             speedIncrement: 0.05,        // 每级速度增量
@@ -858,9 +858,7 @@
             }
             
             playPopSound();
-            if (document.getElementById('hitSoundCheck').checked) {
-                speakWord(balloon.word);
-            }
+            speakWord(balloon.word);
             createParticles(balloon.x, balloon.y, balloon.color);
             
             updateBalloonCount();
