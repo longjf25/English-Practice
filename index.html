@@ -236,6 +236,11 @@
             canvas = document.getElementById('gameCanvas');
             ctx = canvas.getContext('2d');
             
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+                window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+            }
+            
             // 初始化 Web Audio API 音频上下文（用于音效和BGM）
             try {
                 audioContext = new (window.AudioContext || window.webkitAudioContext)();
@@ -721,9 +726,9 @@
             
             balloon.speakTimer = setTimeout(() => {
                 if (balloons.includes(balloon)) {
-                    speakWord(balloon.word);
+                    speakWordFemale(balloon.word);
                 }
-            }, 5000);
+            }, 1000);
             
             updateBalloonCount();
         }
@@ -1589,6 +1594,30 @@
                 utterance.rate = 0.8;
                 utterance.pitch = 1.0;
                 utterance.volume = 0.7;
+                
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function speakWordFemale(word) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(word);
+                utterance.lang = 'en-US';
+                utterance.rate = 0.9;
+                utterance.pitch = 1.8;
+                utterance.volume = 0.6;
+                
+                const voices = window.speechSynthesis.getVoices();
+                const femaleVoice = voices.find(v => 
+                    v.lang.startsWith('en') && 
+                    (v.name.includes('Female') || v.name.includes('female') ||
+                     v.name.includes('Samantha') || v.name.includes('Karen') ||
+                     v.name.includes('Victoria') || v.name.includes('Zira') ||
+                     v.name.includes('Google') || v.name.includes('Microsoft'))
+                );
+                if (femaleVoice) {
+                    utterance.voice = femaleVoice;
+                }
                 
                 window.speechSynthesis.speak(utterance);
             }
